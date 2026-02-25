@@ -12,6 +12,14 @@ If backend is down, wrong port, blocked by browser mixed-content/CORS, or API UR
 - Vite dev server proxies `/api/*` to `http://localhost:8000/*`.
 - When fetch fails, UI now shows a clear backend connection hint.
 
+
+## Frontend-only quick start (no local backend needed)
+```bash
+npm install
+npm run dev -- --host
+```
+By default, the app now tries the hosted backend first (`https://billscan-api.onrender.com`) so you can test upload from frontend directly.
+
 ## Run locally
 ### 1) Start backend
 ```bash

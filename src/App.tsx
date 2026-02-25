@@ -48,12 +48,14 @@ const getApiBaseCandidates = (): string[] => {
   const envBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
   if (envBase) candidates.push(normalizeApiBase(envBase));
 
-  candidates.push('/api');
-
   const githubDevBackend = getGithubDevBackendCandidate();
   if (githubDevBackend) candidates.push(githubDevBackend);
 
+  // Hosted backend so frontend-only run works without starting local FastAPI.
   candidates.push('https://billscan-api.onrender.com');
+
+  // Keep local proxy as fallback for local full-stack development.
+  candidates.push('/api');
 
   // Deduplicate while preserving order
   return [...new Set(candidates)];
