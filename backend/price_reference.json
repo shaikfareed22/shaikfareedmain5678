@@ -1,0 +1,9 @@
+{
+  "price_reference": [
+    {"item": "CT Scan", "price": 1800},
+    {"item": "Doctor Visit", "price": 400},
+    {"item": "Lab Work", "price": 100},
+    {"item": "Consultation Fee", "price": 500},
+    {"item": "CBC", "price": 150}
+  ]
+}

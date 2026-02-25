@@ -22,11 +22,9 @@ The --reload flag watches for code changes and restarts the server.
 
 import os
 import sys
-import shutil
 import uuid
 import tempfile
 from pathlib import Path
-from datetime import datetime
 
 # Ensure parent folder is on sys.path so absolute imports work
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
@@ -37,10 +35,9 @@ from fastapi.responses import JSONResponse
 
 # Import our custom modules
 # ✅ CORRECT
-from analyzer import analyze_bill
-from parser import parse_bill
-from ocr import extract_text
-from db import save_report
+from backend.analyzer import analyze_bill
+from backend.parser import parse_bill
+from backend.ocr import extract_text
 from backend.schemas import (
     UploadResponse,
     BillAnalysisResult,
