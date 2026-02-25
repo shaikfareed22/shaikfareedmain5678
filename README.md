@@ -44,4 +44,6 @@ python3 backend/test_pipeline_local.py
 
 
 ## Production note
+
+- In GitHub Codespaces forwarded URLs, frontend may run on `...-5173.app.github.dev` and backend on `...-8000.app.github.dev`; the app now auto-tries that backend URL.
 If frontend is hosted on `*.github.dev` or any remote URL, do not point API to `http://localhost:8000` because browser localhost is your own machine. Set `VITE_API_BASE_URL` to a public backend URL (example: `https://billscan-api.onrender.com`).

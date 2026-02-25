@@ -14,6 +14,8 @@ import EarlyAccessForm from './components/EarlyAccessForm';
 type AnalysisReport = {
   verdict?: string;
   possible_savings?: number;
+  detail?: string;
+  error?: string;
   [key: string]: unknown;
 };
 
@@ -23,34 +25,75 @@ type UploadResponse = {
   error?: string;
 };
 
+type FetchResult = {
+  base: string;
+  res: Response;
+  data: unknown;
+};
+
 const normalizeApiBase = (url: string) => url.replace(/\/$/, '');
 
-const getApiBaseCandidates = (): string[] => {
-  const envBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
-  if (envBase) {
-    const normalized = normalizeApiBase(envBase);
-    if (typeof window !== 'undefined' && window.location.hostname !== 'localhost' && normalized.includes('localhost')) {
-      return [normalized, '/api', 'https://billscan-api.onrender.com'];
-    }
-    return [normalized];
-  }
+const getGithubDevBackendCandidate = (): string | null => {
+  if (typeof window === 'undefined') return null;
+  const host = window.location.hostname;
+  // Codespaces/GitHub forwarded URLs look like: <id>-5173.app.github.dev
+  if (!host.endsWith('.app.github.dev')) return null;
+  const maybeBackendHost = host.replace(/-\d+\.app\.github\.dev$/, '-8000.app.github.dev');
+  return maybeBackendHost === host ? null : `${window.location.protocol}//${maybeBackendHost}`;
+};
 
-  const defaults = ['/api'];
-  if (typeof window !== 'undefined' && window.location.hostname.includes('github.dev')) {
-    defaults.push('https://billscan-api.onrender.com');
-  }
-  return defaults;
+const getApiBaseCandidates = (): string[] => {
+  const candidates: string[] = [];
+
+  const envBase = import.meta.env.VITE_API_BASE_URL as string | undefined;
+  if (envBase) candidates.push(normalizeApiBase(envBase));
+
+  candidates.push('/api');
+
+  const githubDevBackend = getGithubDevBackendCandidate();
+  if (githubDevBackend) candidates.push(githubDevBackend);
+
+  candidates.push('https://billscan-api.onrender.com');
+
+  // Deduplicate while preserving order
+  return [...new Set(candidates)];
 };
 
 const API_BASE_CANDIDATES = getApiBaseCandidates();
 
-async function fetchJson(path: string, init?: RequestInit) {
+const parseResponseData = async (res: Response): Promise<unknown> => {
+  const contentType = res.headers.get('content-type') ?? '';
+  if (contentType.includes('application/json')) {
+    try {
+      return await res.json();
+    } catch {
+      return { detail: 'Invalid JSON response from API.' };
+    }
+  }
+
+  const text = await res.text();
+  return { detail: text || `Non-JSON response (status ${res.status})` };
+};
+
+async function fetchJson(path: string, init?: RequestInit): Promise<FetchResult> {
   let lastError: unknown;
 
   for (const base of API_BASE_CANDIDATES) {
     try {
       const res = await fetch(`${base}${path}`, init);
-      return { res, data: await res.json(), base };
+      const data = await parseResponseData(res);
+
+      // Only accept 2xx. For 404/500 we continue trying other candidates.
+      if (!res.ok) {
+        lastError = new Error(
+          typeof data === 'object' && data !== null && 'detail' in data
+            ? String((data as { detail?: unknown }).detail)
+            : `Request failed with status ${res.status}`,
+        );
+        continue;
+      }
+
+      return { base, res, data };
     } catch (error) {
       lastError = error;
     }
@@ -88,12 +131,7 @@ function App() {
         method: 'POST',
         body: form,
       });
-      const uploadRes = uploadResp.res;
       const uploadData = uploadResp.data as UploadResponse;
-
-      if (!uploadRes.ok) {
-        throw new Error(uploadData?.detail || uploadData?.error || `Upload failed with status ${uploadRes.status}`);
-      }
 
       if (!uploadData?.file_path) {
         throw new Error('Upload succeeded but no file path returned. Backend error.');
@@ -102,12 +140,7 @@ function App() {
       const analyzeResp = await fetchJson(`/analyze-bill?file_path=${encodeURIComponent(uploadData.file_path)}`, {
         method: 'POST',
       });
-      const analyzeRes = analyzeResp.res;
       const analysis = analyzeResp.data;
-
-      if (!analyzeRes.ok) {
-        throw new Error(analysis?.detail || `Analysis failed with status ${analyzeRes.status}`);
-      }
 
       setReport((analysis && typeof analysis === 'object' ? analysis : {}) as AnalysisReport);
     } catch (e: unknown) {
